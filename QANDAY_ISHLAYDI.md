@@ -180,10 +180,19 @@ gapiruvchilar ajratilmaydi.
 
 ## Ishga tushirish
 
+Har bir tizim (macOS, Linux, Windows) uchun batafsil, Rust o'rnatishdan boshlab: [ORNATISH.md](ORNATISH.md).
+
+Kerak: Rust 1.85+, `ffmpeg`, gapiruvchilarni ajratish uchun yana Python 3.12 va [uv](https://docs.astral.sh/uv/)
+(`brew install uv`). Diarizer ~3 GB joy oladi: Python paketlari 1.5 GB, ONNX modellar 110 MB, birinchi ishga
+tushishda Hugging Face'dan yuklanadigan NVIDIA modellari 1.2 GB (ochiq, token kerak emas). Diarizer bo'lmasa ham
+oddiy matnga aylantirish ishlaydi.
+
 ```bash
-# 1. Diarizer: bir marta muhit va modellar, keyin servis
-#    (birinchi ishga tushishda NVIDIA modellarini ham yuklab oladi)
-uv venv --python 3.12 diarizer/.venv && uv pip install --python diarizer/.venv/bin/python -r diarizer/requirements.txt
+git clone https://github.com/mfs1011/uz-stt.git && cd uz-stt
+
+# 1. Diarizer: bir marta muhit va modellar, keyin servis ("diarizer ready" chiqquncha kuting)
+uv venv --python 3.12 diarizer/.venv
+uv pip install --python diarizer/.venv/bin/python -r diarizer/requirements.txt
 diarizer/fetch_models.sh
 diarizer/.venv/bin/python diarizer/service.py
 
