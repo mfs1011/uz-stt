@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O'zbekcha STT: lokal test</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e4e2dd; --accent:#2a6df4; --rec:#e0393e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141416; --card:#1e1e21; --ink:#ececee; --muted:#9a9aa1; --line:#2e2e33; --accent:#6b9bff; --rec:#ff5a5f; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:40px 20px 80px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 28px; font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; margin-bottom:16px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  button, label.btn { appearance:none; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:10px 16px; border-radius:10px; font:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:8px; }
+  button:hover, label.btn:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.rec { background:var(--rec); border-color:var(--rec); color:#fff; }
+  input[type=file] { display:none; }
+  select { font:inherit; padding:8px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+  .dot { width:10px; height:10px; border-radius:50%; background:currentColor; }
+  .rec .dot { animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.3; } }
+  #status { color:var(--muted); font-size:14px; min-height:21px; margin-top:12px; }
+  #out { white-space:pre-wrap; font-size:18px; line-height:1.6; min-height:60px; }
+  #out:empty::before { content:"Natija shu yerda chiqadi"; color:var(--muted); font-size:15px; }
+  .meta { display:flex; gap:20px; flex-wrap:wrap; color:var(--muted); font-size:13px; margin-top:12px; font-variant-numeric:tabular-nums; }
+  .meta b { color:var(--ink); font-weight:600; }
+  .live-head { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+  .live-head h2 { font-size:15px; margin:0; flex:1; }
+  .badge { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  #live { white-space:pre-wrap; font-size:20px; line-height:1.6; min-height:90px; }
+  #live:empty::before { content:"Bosing va gapiring: matn gapirgan sari shu yerda chiqadi"; color:var(--muted); font-size:15px; }
+  #live .open { color:var(--muted); }
+  #live .tail { color:var(--muted); opacity:.6; }
+  .meter { height:4px; border-radius:2px; background:var(--line); overflow:hidden; margin-top:14px; }
+  .meter i { display:block; height:100%; width:0; background:var(--accent); transition:width .08s; }
+  .utt { display:grid; grid-template-columns:92px 1fr; gap:4px 14px; padding:8px; margin:0 -8px; border-top:1px solid var(--line); border-radius:8px; transition:background-color .2s; }
+  .utt.active { background:color-mix(in srgb, var(--accent) 7%, transparent); }
+  #playerBox { position:sticky; top:0; z-index:2; background:var(--card); padding:6px 0 12px; margin-bottom:10px; border-bottom:1px solid var(--line); }
+  #playerBox[hidden], #cards[hidden] { display:none; }
+  .pctl { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .pctl button { padding:8px 12px; min-width:40px; justify-content:center; }
+  .pctl button.play { background:var(--ink); color:var(--card); border-color:var(--ink); min-width:56px; font-size:15px; }
+  .pctl .time { font-variant-numeric:tabular-nums; font-size:14px; margin:0 6px; }
+  .pctl select { padding:6px; }
+  .pctl label { font-size:13px; color:var(--muted); display:inline-flex; align-items:center; gap:5px; }
+  .grow { flex:1; }
+  #tl { display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:color-mix(in srgb, var(--ink) 3%, var(--card)); user-select:none; }
+  #tlLabels { flex:0 0 132px; border-right:1px solid var(--line); background:var(--card); }
+  #tlScroll { flex:1; overflow-x:auto; overflow-y:hidden; }
+  #tlInner { position:relative; min-width:100%; cursor:pointer; }
+  .rulerSpace, #tlRuler { height:22px; position:relative; }
+  #tlRuler span { position:absolute; top:4px; font-size:11px; color:var(--muted); border-left:1px solid var(--line); padding-left:4px; line-height:14px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .tlLabel, .lane { height:32px; border-top:1px solid var(--line); position:relative; }
+  .tlLabel { display:flex; align-items:center; gap:7px; padding:0 8px; font-size:13px; cursor:pointer; white-space:nowrap; overflow:hidden; }
+  .tlLabel:hover { background:color-mix(in srgb, var(--c) 10%, transparent); }
+  .tlLabel .ch { margin-left:auto; font-size:11px; color:var(--muted); }
+  .av { flex:0 0 auto; width:22px; height:22px; border-radius:50%; background:var(--c); color:#fff; font-size:12px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+  .blk { position:absolute; top:7px; height:18px; border-radius:4px; background:color-mix(in srgb, var(--c) 50%, transparent); transition:background-color .15s, opacity .15s; }
+  .blk:hover { background:color-mix(in srgb, var(--c) 75%, transparent); }
+  .blk.active { background:var(--c); box-shadow:0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent); }
+  #tl.solo .blk:not(.mine) { opacity:.2; }
+  .lane.ovl, .tlLabel.ovl { background:color-mix(in srgb, #f08c00 6%, transparent); }
+  .blk.ov { --c:#f08c00; top:9px; height:14px; }
+  .w.ov { text-decoration:underline dotted #f08c00; text-underline-offset:4px; }
+  #tlHead { position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--rec); pointer-events:none; }
+  #tlHead::before { content:""; position:absolute; top:0; left:-4px; border:5px solid transparent; border-top-color:var(--rec); }
+  .hint { font-size:12px; color:var(--muted); margin-top:8px; }
+  #cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:10px; margin-bottom:14px; }
+  .scard { border:1px solid var(--line); border-radius:10px; padding:10px 12px; cursor:pointer; transition:border-color .15s, opacity .15s; }
+  .scard:hover { border-color:var(--c); }
+  .scard.sel { border-color:var(--c); box-shadow:0 0 0 1px var(--c); }
+  #cards.solo .scard:not(.sel) { opacity:.45; }
+  .scard .sh { display:flex; gap:9px; align-items:center; margin-bottom:6px; }
+  .scard .sh .av { width:28px; height:28px; font-size:13px; }
+  .scard .sh b { display:block; font-size:14px; }
+  .scard .sh small { display:block; color:var(--muted); font-size:12px; }
+  .scard .st { display:grid; grid-template-columns:1fr 1fr; gap:2px 10px; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .scard .st b { color:var(--ink); font-weight:600; }
+  .utt.dim { opacity:.35; }
+  .who .ch { font-weight:400; font-size:11px; color:var(--muted); margin-left:4px; }
+  .w { cursor:pointer; border-radius:4px; transition:color .12s, background-color .12s; }
+  .w:hover { text-decoration:underline; text-decoration-color:var(--muted); }
+  .karaoke .w { color:var(--muted); }
+  .karaoke .w.said { color:var(--ink); }
+  .w.cur { color:var(--ink); background:color-mix(in srgb, var(--accent) 30%, transparent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .utt:first-child { border-top:0; }
+  .who { font-weight:600; font-size:14px; }
+  .who small { display:block; font-weight:400; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .known { color:#868e96; font-style:italic; }
+  .s1 { color:#2a6df4; } .s2 { color:#d9480f; } .s3 { color:#2f9e44; } .s4 { color:#ae3ec9; }
+  .s5 { color:#e8590c; } .s6 { color:#1098ad; } .s7 { color:#c2255c; } .s8 { color:#5c940d; }
+  @media (prefers-color-scheme: dark) { .s1 { color:#7aa7ff; } .s2 { color:#ff8a5b; } .s3 { color:#69db7c; } .s4 { color:#da77f2; } }
+  #progress { margin-top:14px; }
+  #progress[hidden] { display:none; }
+  .pbar { margin:10px 0; }
+  .pbar .lbl { display:flex; justify-content:space-between; font-size:13px; color:var(--muted); margin-bottom:5px; font-variant-numeric:tabular-nums; }
+  .pbar .lbl b { color:var(--ink); font-weight:600; }
+  .pbar .track { height:8px; border-radius:4px; background:var(--line); overflow:hidden; }
+  .pbar .fill { height:100%; width:0; background:var(--accent); border-radius:4px; transition:width .4s ease; }
+  .pbar.done .fill { background:#2f9e44; }
+  .pbar.wait .fill { width:30% !important; animation:slide 1.2s ease-in-out infinite; opacity:.5; }
+  @keyframes slide { 0% { transform:translateX(-100%); } 100% { transform:translateX(340%); } }
+  .ptime { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; margin-top:6px; }
+  .history h2 { font-size:15px; margin:0 0 10px; color:var(--muted); font-weight:600; }
+  .history div { border-top:1px solid var(--line); padding:10px 0; font-size:14px; }
+  .history small { color:var(--muted); display:block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>O'zbekcha nutqni matnga aylantirish</h1>
+  <p class="sub">tinyasr <code>uz</code> modeli, sizning kompyuteringizda ishlayapti. Audio hech qayerga yuborilmaydi.</p>
+
+  <div class="card">
+    <div class="live-head">
+      <h2>Real vaqtda</h2>
+      <span class="badge" id="liveInfo"></span>
+      <button id="liveBtn" class="primary"><span class="dot"></span><span id="liveLabel">Boshlash</span></button>
+    </div>
+    <div id="live"></div>
+    <div class="meter"><i id="level"></i></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button id="recBtn" class="primary"><span class="dot"></span><span id="recLabel">Ovoz yozish</span></button>
+      <label class="btn">Fayl tanlash<input id="file" type="file" accept="audio/*,video/*,.ogg,.oga,.opus"></label>
+      <span style="flex:1"></span>
+      <label style="font-size:14px;color:var(--muted)">Yozuv
+        <select id="lang"><option value="uz-Latn" selected>Lotin</option><option value="uz-Cyrl">Kirill</option><option value="uz-Latin-Russian">Lotin + rus so'zlari</option></select>
+      </label>
+      <label style="font-size:14px;color:var(--muted);display:inline-flex;align-items:center;gap:6px">
+        <input type="checkbox" id="diarize"> Gapiruvchilarni ajratish
+      </label>
+      <label style="font-size:14px;color:var(--muted)">Necha kishi
+        <select id="speakers"><option value="">avto</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+      </label>
+      <label style="font-size:14px;color:var(--muted)">Beam
+        <select id="beam"><option value="1">1 (tez)</option><option value="4" selected>4 (aniq)</option></select>
+      </label>
+    </div>
+    <div id="status"></div>
+    <div id="progress" hidden>
+      <div class="pbar" id="pbAsr"><div class="lbl"><span id="pbAsrLbl">Matn</span><b id="pbAsrPct">0%</b></div><div class="track"><div class="fill" id="pbAsrFill"></div></div></div>
+      <div class="pbar" id="pbDia" hidden><div class="lbl"><span id="pbDiaLbl">Gapiruvchilar</span><b id="pbDiaPct">0%</b></div><div class="track"><div class="fill" id="pbDiaFill"></div></div></div>
+      <div class="ptime" id="ptime"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="playerBox" hidden>
+      <div class="pctl">
+        <button id="pPrev" title="Oldingi gap (←)">‹</button>
+        <button id="pPlay" class="play" title="Ijro / pauza (bo'sh joy tugmasi)">▶</button>
+        <button id="pNext" title="Keyingi gap (→)">›</button>
+        <span class="time" id="pTime">0:00 / 0:00</span>
+        <select id="pRate" title="Tezlik"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+        <span class="grow"></span>
+        <label title="Ijro paytida shkala va matn o'zi suriladi"><input type="checkbox" id="pFollow" checked> kuzatish</label>
+        <button id="zOut" title="Kichraytirish">−</button>
+        <button id="zIn" title="Kattalashtirish">+</button>
+        <button id="zFit">butun yozuv</button>
+      </div>
+      <div id="tl">
+        <div id="tlLabels"></div>
+        <div id="tlScroll"><div id="tlInner"><div id="tlRuler"></div><div id="tlLanes"></div><div id="tlHead"></div></div></div>
+      </div>
+      <div class="hint" id="pHint"></div>
+      <audio id="player" preload="auto"></audio>
+    </div>
+    <div id="cards" hidden></div>
+    <div id="out"></div>
+    <div class="meta" id="meta"></div>
+  </div>
+
+  <div class="card history" id="historyCard" hidden>
+    <h2>Oldingi natijalar</h2>
+    <div id="history"></div>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let rec = null, chunks = [], started = 0, timer = null;
+
+const STAGES = {
+  queued: "Navbatda kutmoqda",
+  decode: "Audio o'qilmoqda",
+  transcribe: "Matnga aylantirilmoqda",
+  done: "Tayyor",
+};
+const DIA_STAGES = {
+  queued: "Navbatda (oldingi fayl tugashini kutmoqda)",
+  "count-nemotron": "Odamlar sanalmoqda — 1/3 Nemotron",
+  "count-stream": "Odamlar sanalmoqda — 2/3 Nemotron streaming",
+  "count-sortformer": "Odamlar sanalmoqda — 3/3 Sortformer",
+  split: "Ovozlar ajratilmoqda",
+  recluster: "Har bo'lak ovozi qayta tekshirilmoqda",
+  done: "Tayyor",
+};
+const fmtSec = (x) => (x >= 60 ? `${Math.floor(x / 60)} daq ${Math.round(x % 60)} s` : `${Math.round(x)} s`);
+
+function setBar(id, frac, label, state) {
+  const bar = $(id);
+  bar.classList.toggle("done", state === "done");
+  bar.classList.toggle("wait", state === "wait");
+  $(id + "Fill").style.width = `${Math.round(frac * 100)}%`;
+  $(id + "Pct").textContent = state === "wait" ? "…" : `${Math.round(frac * 100)}%`;
+  $(id + "Lbl").textContent = label;
+}
+
+function showProgress(j) {
+  $("progress").hidden = false;
+  const asrDone = j.asr_progress >= 1 || j.status === "done";
+  const asrLabel = j.stage === "transcribe" && asrDone ? "Matn tayyor" : STAGES[j.stage] || j.stage;
+  setBar("pbAsr", asrDone ? 1 : j.asr_progress, "Matn: " + asrLabel, asrDone ? "done" : j.stage === "transcribe" ? "" : "wait");
+  let overall = asrDone ? 1 : j.asr_progress;
+  $("pbDia").hidden = !j.diarize;
+  if (j.diarize) {
+    const d = j.diarize_progress || {};
+    let label = DIA_STAGES[d.stage] || (j.stage === "decode" || j.stage === "queued" ? "Boshlanishini kutmoqda" : "Diarizer'ga yuborilmoqda");
+    if (d.stage === "split" && d.speakers) label = `Ovozlar ajratilmoqda — ${d.speakers} kishi topildi`;
+    const frac = j.status === "done" ? 1 : d.progress || 0;
+    setBar("pbDia", frac, "Gapiruvchilar: " + label, j.status === "done" ? "done" : d.stage && d.stage !== "queued" ? "" : "wait");
+    overall = Math.min(overall, frac);
+  }
+  // remaining time from the slower of the two, once there is enough progress to judge
+  let eta = "";
+  if (overall > 0.03 && overall < 1) eta = ` · taxminan ${fmtSec((j.elapsed_sec * (1 - overall)) / overall)} qoldi`;
+  const dur = j.duration_sec ? ` · audio ${fmtSec(j.duration_sec)}` : "";
+  $("ptime").textContent = `O'tdi: ${fmtSec(j.elapsed_sec)}${eta}${dur}`;
+}
+
+// ---------- The result: a timeline player (one lane per person), speaker cards and the transcript ----------
+// While the audio plays, the spoken words light up (karaoke), and the lane blocks and transcript rows of whoever is
+// talking are highlighted. Words may come from two channels (stereo): they are not in time order then.
+const COLORS = ["#2a6df4", "#d9480f", "#2f9e44", "#ae3ec9", "#e8590c", "#1098ad", "#c2255c", "#5c940d"];
+const KNOWN = "#868e96";
+const HINT = "Shkaladagi blokni yoki matndagi so'zni bosing: audio o'sha joydan boshlanadi. Odamning kartasini yoki nomini bossangiz, faqat uning gaplari eshitiladi.";
+// segs: when each person's voice is heard (the diarizer's, overlaps included; else the utterances); ovl: the
+// stretches where two or more people talk at once
+const R = { words: [], utts: [], segs: [], ovl: [], spk: [], spkBy: new Map(), order: [], spans: [], uttEls: [], blocks: [], said: 0, cur: [], active: [], raf: 0, pps: 1, solo: null, dur: 0, diarized: false, stereo: false };
+const P = () => $("player");
+const ts = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
+
+const spkColor = (s) => (s && s.name ? KNOWN : COLORS[((s ? s.speaker : 1) - 1) % COLORS.length]);
+const avatar = (s) => (s.name ? esc(s.name[0].toUpperCase()) : R.stereo && !R.diarized ? (s.channel ?? 0) + 1 : s.speaker);
+function spkLabel(s) {
+  if (!s) return "";
+  if (s.name) return s.name;
+  if (R.stereo && !R.diarized) return `${(s.channel ?? 0) + 1}-kanal`;
+  if (!R.diarized && !R.stereo) return "Nutq";
+  return `${s.speaker}-kishi`;
+}
+
+// where two or more different people are heard at once (pieces under 0.15 s are left out)
+function overlaps(segs) {
+  const ev = [];
+  for (const g of segs) { ev.push([g.start, 1, g.speaker]); ev.push([g.end, -1, g.speaker]); }
+  ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const on = new Map(), out = [];
+  let from = null;
+  for (const [t, d, sp] of ev) {
+    on.set(sp, (on.get(sp) || 0) + d);
+    if (!on.get(sp)) on.delete(sp);
+    if (on.size >= 2 && from == null) from = { t, who: new Set(on.keys()) };
+    else if (on.size >= 2) on.forEach((_, k) => from.who.add(k));
+    else if (on.size < 2 && from != null) {
+      if (t - from.t >= 0.15) {
+        const last = out[out.length - 1];
+        if (last && from.t - last.end < 0.1) { last.end = t; from.who.forEach((k) => last.who.add(k)); }
+        else out.push({ start: from.t, end: t, who: from.who });
+      }
+      from = null;
+    }
+  }
+  return out;
+}
+
+// without speakers: stretches of speech, split at pauses over 1 s, for the timeline
+function pseudoUtts(words) {
+  const out = [];
+  words.forEach((w, i) => {
+    const u = out[out.length - 1];
+    if (u && w.start - words[i - 1].end <= 1.0) { u.end = w.end; u.word_range[1] = i + 1; }
+    else out.push({ speaker: 1, start: w.start, end: w.end, word_range: [i, i + 1] });
+  });
+  return out;
+}
+
+function renderResult(data) {
+  R.words = data.words || [];
+  R.diarized = !!data.diarization;
+  R.stereo = (data.channels || 1) > 1;
+  R.utts = data.utterances || pseudoUtts(R.words);
+  R.utts.forEach((u) => { if (u.text == null && u.word_range) u.text = R.words.slice(u.word_range[0], u.word_range[1]).map((w) => w.text).join(" "); });
+  if (data.speakers_info) R.spk = data.speakers_info;
+  else {
+    const seen = new Map();
+    for (const u of R.utts) if (!seen.has(u.speaker)) seen.set(u.speaker, { speaker: u.speaker, name: u.name, channel: u.channel });
+    R.spk = [...seen.values()].sort((a, b) => a.speaker - b.speaker);
+  }
+  R.spkBy = new Map(R.spk.map((s) => [s.speaker, s]));
+  R.dur = data.duration_sec;
+  R.order = R.words.map((_, i) => i).sort((a, b) => R.words[a].start - R.words[b].start);
+  R.hasSpeech = !!data.speech;
+  R.segs = (data.speech || R.utts).map((g) => ({ speaker: g.speaker, start: g.start, end: g.end, text: g.text }));
+  R.ovl = overlaps(R.segs);
+  Object.assign(R, { said: 0, cur: [], active: [], solo: null });
+  renderTranscript(data);
+  renderCards();
+  renderTimeline();
+  $("pHint").textContent = HINT;
+}
+
+function renderTranscript(data) {
+  const out = $("out");
+  out.innerHTML = "";
+  out.classList.remove("karaoke");
+  R.spans = [];
+  R.uttEls = [];
+  const run = (parent, a, b) => {
+    for (let i = a; i < b; i++) {
+      if (i > a && !R.words[i].join) parent.append(" ");
+      const sp = document.createElement("span");
+      sp.className = "w";
+      sp.dataset.i = i;
+      sp.textContent = R.words[i].text;
+      const w = R.words[i], mid = (w.start + w.end) / 2;
+      if (R.ovl.some((o) => o.start <= mid && mid <= o.end)) {
+        sp.classList.add("ov");
+        sp.title = "Bu joyda ikki kishi bir vaqtda gapirgan: ikkinchisining gapi matnda to'liq chiqmasligi mumkin";
+      }
+      R.spans[i] = sp;
+      parent.append(sp);
+    }
+  };
+  if (!data.utterances) {
+    if (R.words.length) run(out, 0, R.words.length);
+    else out.textContent = data.text || "(nutq topilmadi)";
+    return;
+  }
+  if (!data.utterances.length) return (out.textContent = "(nutq topilmadi)");
+  data.utterances.forEach((u) => {
+    const sp = R.spkBy.get(u.speaker) || { speaker: u.speaker, name: u.name };
+    const row = document.createElement("div");
+    row.className = "utt";
+    row.innerHTML = `<div class="who" style="color:${spkColor(sp)}">${esc(spkLabel(sp))}${R.stereo && R.diarized ? `<span class="ch">${(u.channel ?? 0) + 1}-k</span>` : ""}<small>${ts(u.start)}–${ts(u.end)}</small></div>`;
+    const body = document.createElement("div");
+    if (u.word_range) run(body, u.word_range[0], u.word_range[1]);
+    else body.textContent = u.text;
+    row.append(body);
+    out.append(row);
+    R.uttEls.push(row);
+  });
+}
+
+function renderCards() {
+  const box = $("cards");
+  box.innerHTML = "";
+  box.classList.remove("solo");
+  box.hidden = !(R.diarized || R.stereo) || !R.spk.length;
+  const stats = new Map(R.spk.map((s) => [s.speaker, { talk: 0, words: 0, turns: 0, ov: 0 }]));
+  const voiced = R.hasSpeech && R.segs.length > 0;
+  if (voiced) {
+    // speaking time: when the voice is heard (overlapping pieces of one person counted once)
+    for (const s of R.spk) {
+      let end = -1;
+      for (const g of R.segs.filter((x) => x.speaker === s.speaker).sort((a, b) => a.start - b.start)) {
+        stats.get(s.speaker).talk += Math.max(0, g.end - Math.max(g.start, end));
+        end = Math.max(end, g.end);
+      }
+    }
+    for (const o of R.ovl) for (const k of o.who) if (stats.has(k)) stats.get(k).ov += o.end - o.start;
+  }
+  for (const u of R.utts) {
+    const st = stats.get(u.speaker);
+    if (!st) continue;
+    // without the voice segments: the words, and the gaps between them up to 1 s (longer ones are pauses)
+    if (voiced) {
+    } else if (u.word_range) {
+      for (let i = u.word_range[0]; i < u.word_range[1]; i++) {
+        const w = R.words[i], next = R.words[i + 1];
+        st.talk += w.end - w.start + (i + 1 < u.word_range[1] && next.start - w.end <= 1 ? next.start - w.end : 0);
+      }
+    } else st.talk += u.end - u.start;
+    if (!R.utts[R.utts.indexOf(u) - 1] || R.utts[R.utts.indexOf(u) - 1].speaker !== u.speaker) st.turns++;
+    st.words += u.word_range ? u.word_range[1] - u.word_range[0] : 0;
+  }
+  const total = [...stats.values()].reduce((a, st) => a + st.talk, 0) || 1;
+  for (const s of R.spk) {
+    const st = stats.get(s.speaker);
+    const g = s.gender === "male" ? "erkak ovozi" : s.gender === "female" ? "ayol ovozi" : "";
+    const sub = [s.name ? "tanish ovoz" : "", g ? `${g} (${Math.round(s.pitch_hz)} Hz)` : "", R.stereo && R.diarized ? `${(s.channel ?? 0) + 1}-kanal` : ""].filter(Boolean).join(" · ");
+    const c = document.createElement("div");
+    c.className = "scard";
+    c.dataset.s = s.speaker;
+    c.style.setProperty("--c", spkColor(s));
+    c.innerHTML = `<div class="sh"><span class="av">${avatar(s)}</span><div><b>${esc(spkLabel(s))}</b><small>${sub || "&nbsp;"}</small></div></div>` +
+      `<div class="st"><span><b>${ts(st.talk)}</b> gapirdi</span><span><b>${Math.round((100 * st.talk) / total)}%</b> vaqt</span>` +
+      `<span><b>${st.words}</b> so'z</span><span><b>${st.talk > 5 ? Math.round(st.words / (st.talk / 60)) : "–"}</b> so'z/daq</span>` +
+      `<span><b>${st.turns}</b> marta gapirdi</span>` + (voiced ? `<span><b>${st.ov.toFixed(1)} s</b> ustma-ust</span>` : "") + `</div>`;
+    c.onclick = () => toggleSolo(s.speaker);
+    box.append(c);
+  }
+}
+
+function renderTimeline() {
+  const labels = $("tlLabels"), lanes = $("tlLanes");
+  labels.innerHTML = '<div class="rulerSpace"></div>';
+  lanes.innerHTML = "";
+  $("tl").classList.remove("solo");
+  R.blocks = [];
+  // one lane per person: by channel, then the known voices last
+  const spk = [...R.spk].sort((a, b) => (a.channel ?? 0) - (b.channel ?? 0) || (a.name ? 1 : 0) - (b.name ? 1 : 0) || a.speaker - b.speaker);
+  const laneOf = new Map();
+  spk.forEach((s, i) => {
+    laneOf.set(s.speaker, i);
+    const lab = document.createElement("div");
+    lab.className = "tlLabel";
+    lab.style.setProperty("--c", spkColor(s));
+    lab.title = "Faqat shu odamning gaplarini eshitish";
+    lab.innerHTML = `<span class="av">${avatar(s)}</span><span>${esc(spkLabel(s))}</span>${R.stereo && R.diarized ? `<span class="ch">${(s.channel ?? 0) + 1}-k</span>` : ""}`;
+    lab.onclick = () => toggleSolo(s.speaker);
+    labels.append(lab);
+    const lane = document.createElement("div");
+    lane.className = "lane";
+    lanes.append(lane);
+  });
+  R.segs.forEach((g, i) => {
+    const sp = R.spkBy.get(g.speaker);
+    const b = document.createElement("div");
+    b.className = "blk";
+    b.dataset.g = i;
+    b.style.setProperty("--c", spkColor(sp));
+    b.title = `${ts(g.start)}–${ts(g.end)}  ${spkLabel(sp)}` + (g.text ? `: ${g.text.slice(0, 140)}` : "");
+    (lanes.children[laneOf.get(g.speaker) ?? 0] || lanes).append(b);
+    R.blocks[i] = b;
+  });
+  R.ovBlocks = [];
+  if (R.diarized || R.stereo) {
+    const lab = document.createElement("div");
+    lab.className = "tlLabel ovl";
+    lab.style.setProperty("--c", "#f08c00");
+    lab.innerHTML = `<span class="av">⇄</span><span>Ustma-ust</span><span class="ch">${R.ovl.length}</span>`;
+    lab.title = "Ikki va undan ko'p kishi bir vaqtda gapirgan joylar";
+    labels.append(lab);
+    const lane = document.createElement("div");
+    lane.className = "lane ovl";
+    lanes.append(lane);
+    R.ovl.forEach((o, i) => {
+      const b = document.createElement("div");
+      b.className = "blk ov";
+      b.dataset.o = i;
+      b.title = `${ts(o.start)}–${ts(o.end)} (${(o.end - o.start).toFixed(1)} s): ` + [...o.who].map((k) => spkLabel(R.spkBy.get(k))).join(" + ");
+      lane.append(b);
+      R.ovBlocks.push(b);
+    });
+  }
+}
+
+function layoutTimeline() {
+  const W = Math.max(R.dur * R.pps + 40, $("tlScroll").clientWidth);
+  $("tlInner").style.width = W + "px";
+  R.segs.forEach((g, i) => {
+    R.blocks[i].style.left = g.start * R.pps + "px";
+    R.blocks[i].style.width = Math.max(2, (g.end - g.start) * R.pps) + "px";
+  });
+  R.ovl.forEach((o, i) => {
+    R.ovBlocks[i].style.left = o.start * R.pps + "px";
+    R.ovBlocks[i].style.width = Math.max(3, (o.end - o.start) * R.pps) + "px";
+  });
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].find((x) => x * R.pps >= 64) || 3600;
+  const ruler = $("tlRuler");
+  ruler.innerHTML = "";
+  for (let x = 0; x <= R.dur; x += step) {
+    const t = document.createElement("span");
+    t.style.left = x * R.pps + "px";
+    t.textContent = ts(x);
+    ruler.append(t);
+  }
+  placeHead();
+}
+function fitZoom() {
+  R.pps = Math.max(0.2, ($("tlScroll").clientWidth - 40) / Math.max(R.dur, 1));
+  layoutTimeline();
+  $("tlScroll").scrollLeft = 0;
+}
+function zoom(f) {
+  R.pps = Math.min(300, Math.max(0.2, R.pps * f));
+  layoutTimeline();
+  keepHeadVisible(true);
+}
+function placeHead() {
+  $("tlHead").style.left = P().currentTime * R.pps + "px";
+}
+function keepHeadVisible(center) {
+  const sc = $("tlScroll"), x = P().currentTime * R.pps;
+  if (center || x < sc.scrollLeft + 10 || x > sc.scrollLeft + sc.clientWidth - 30) sc.scrollLeft = x - sc.clientWidth / 3;
+}
+function keepVisible(el) {
+  const top = $("playerBox").getBoundingClientRect().bottom + 10, r = el.getBoundingClientRect();
+  if (r.top < top || r.bottom > innerHeight - 30) el.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+function toggleSolo(n) {
+  R.solo = R.solo === n ? null : n;
+  $("tl").classList.toggle("solo", R.solo != null);
+  $("cards").classList.toggle("solo", R.solo != null);
+  R.blocks.forEach((b, i) => b.classList.toggle("mine", R.segs[i].speaker === R.solo));
+  [...$("cards").children].forEach((c) => c.classList.toggle("sel", +c.dataset.s === R.solo));
+  R.uttEls.forEach((el, i) => el.classList.toggle("dim", R.solo != null && R.utts[i].speaker !== R.solo));
+  $("pHint").textContent = R.solo == null ? HINT : `Faqat «${spkLabel(R.spkBy.get(R.solo))}» eshitiladi, boshqalarning gaplari o'tkazib yuboriladi. Bekor qilish uchun uni yana bosing.`;
+  if (R.solo != null && P().paused) {
+    const t = P().currentTime, first = R.segs.find((u) => u.speaker === R.solo && u.end > t) || R.segs.find((u) => u.speaker === R.solo);
+    if (first) P().currentTime = first.start;
+  }
+}
+
+// the position in R.order of the last word that starts at or before t, -1 before the first
+function wordAt(t) {
+  let lo = 0, hi = R.order.length - 1, ans = -1;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if (R.words[R.order[m]].start <= t) { ans = m; lo = m + 1; } else hi = m - 1;
+  }
+  return ans;
+}
+
+function sync() {
+  const t = P().currentTime;
+  $("pTime").textContent = `${ts(t)} / ${ts(R.dur)}`;
+  placeHead();
+  if (R.solo != null && !P().paused) {
+    // play only the chosen person: skip to their next utterance, stop after their last
+    const inside = R.segs.some((u) => u.speaker === R.solo && u.start - 0.2 <= t && t <= u.end + 0.2);
+    if (!inside) {
+      const next = R.segs.filter((u) => u.speaker === R.solo && u.start > t).sort((a, b) => a.start - b.start)[0];
+      if (next) P().currentTime = next.start;
+      else P().pause();
+      return;
+    }
+  }
+  const k = wordAt(t), said = k + 1;
+  if (said > R.said) for (let j = R.said; j < said; j++) R.spans[R.order[j]]?.classList.add("said");
+  else for (let j = said; j < R.said; j++) R.spans[R.order[j]]?.classList.remove("said");
+  R.said = said;
+  // the words under the playhead: two at once when both sides of a stereo call talk
+  const cur = [];
+  for (let j = k; j >= 0 && j > k - 8; j--) if (t <= R.words[R.order[j]].end + 0.15) cur.push(R.order[j]);
+  if (cur.join() !== R.cur.join()) {
+    for (const i of R.cur) R.spans[i]?.classList.remove("cur");
+    for (const i of cur) R.spans[i]?.classList.add("cur");
+    if (cur.length && R.spans[cur[0]] && $("pFollow").checked && !P().paused) keepVisible(R.spans[cur[0]]);
+    R.cur = cur;
+  }
+  // who is heard now: transcript rows by the utterances, lane blocks by the voice segments (both at once in overlap)
+  const act = [];
+  R.utts.forEach((u, i) => { if (u.start <= t && t <= u.end + 0.3) act.push(i); });
+  if (act.join() !== R.active.join()) {
+    for (const i of R.active) R.uttEls[i]?.classList.remove("active");
+    for (const i of act) R.uttEls[i]?.classList.add("active");
+    R.active = act;
+  }
+  const blk = [];
+  R.segs.forEach((g, i) => { if (g.start <= t && t <= g.end) blk.push(i); });
+  R.ovl.forEach((o, i) => { if (o.start <= t && t <= o.end) blk.push("o" + i); });
+  if (blk.join() !== (R.activeBlk || []).join()) {
+    for (const i of R.activeBlk || []) (typeof i === "string" ? R.ovBlocks[+i.slice(1)] : R.blocks[i])?.classList.remove("active");
+    for (const i of blk) (typeof i === "string" ? R.ovBlocks[+i.slice(1)] : R.blocks[i])?.classList.add("active");
+    R.activeBlk = blk;
+  }
+  if ($("pFollow").checked && !P().paused) keepHeadVisible(false);
+}
+
+function tick() {
+  sync();
+  if (!P().paused) R.raf = requestAnimationFrame(tick);
+}
+function seek(t, play = true) {
+  P().currentTime = Math.max(0, Math.min(t, R.dur));
+  if (play) P().play();
+  else sync();
+}
+function jump(dir) {
+  const t = P().currentTime, mine = (u) => R.solo == null || u.speaker === R.solo;
+  const u = dir > 0 ? R.utts.find((x) => mine(x) && x.start > t + 0.05) : [...R.utts].reverse().find((x) => mine(x) && x.start < t - 0.6);
+  seek(u ? u.start : dir > 0 ? R.dur : 0, !P().paused);
+}
+
+P().addEventListener("play", () => {
+  $("out").classList.add("karaoke");
+  $("pPlay").textContent = "❚❚";
+  cancelAnimationFrame(R.raf);
+  tick();
+});
+P().addEventListener("pause", () => { $("pPlay").textContent = "▶"; sync(); });
+P().addEventListener("ended", () => { $("pPlay").textContent = "▶"; });
+P().addEventListener("seeked", sync);
+$("pPlay").onclick = () => (P().paused ? P().play() : P().pause());
+$("pPrev").onclick = () => jump(-1);
+$("pNext").onclick = () => jump(1);
+$("pRate").onchange = (e) => (P().playbackRate = +e.target.value);
+$("zIn").onclick = () => zoom(1.6);
+$("zOut").onclick = () => zoom(1 / 1.6);
+$("zFit").onclick = fitZoom;
+$("tlInner").addEventListener("click", (e) => {
+  const b = e.target.closest(".blk");
+  if (b) return seek(b.dataset.o != null ? Math.max(0, R.ovl[+b.dataset.o].start - 1.5) : R.segs[+b.dataset.g].start);
+  seek((e.clientX - $("tlInner").getBoundingClientRect().left) / R.pps, !P().paused);
+});
+$("out").addEventListener("click", (e) => {
+  const sp = e.target.closest(".w");
+  if (sp && !$("playerBox").hidden) seek(R.words[+sp.dataset.i].start);
+});
+document.addEventListener("keydown", (e) => {
+  if ($("playerBox").hidden || e.target.closest("input, select, textarea, button")) return;
+  if (e.code === "Space") { e.preventDefault(); P().paused ? P().play() : P().pause(); }
+  else if (e.code === "ArrowRight") jump(1);
+  else if (e.code === "ArrowLeft") jump(-1);
+});
+addEventListener("resize", () => { if (!$("playerBox").hidden) layoutTimeline(); });
+
+function setPlayer(url) {
+  const p = P();
+  p.pause();
+  if (p.src.startsWith("blob:")) URL.revokeObjectURL(p.src);
+  if (url) p.src = url; else p.removeAttribute("src");
+  p.playbackRate = +$("pRate").value;
+  $("playerBox").hidden = !url;
+  if (url) { fitZoom(); sync(); }
+}
+
+function showResult(data, label, total) {
+  renderResult(data);
+  $("meta").innerHTML =
+    `<span>Audio <b>${data.duration_sec.toFixed(1)} s</b>${R.stereo ? " · stereo, 2 kanal" : ""}</span>` +
+    `<span>Matn <b>${data.processing_sec.toFixed(2)} s</b></span>` +
+    `<span>Real vaqtdan <b>${(1 / Math.max(data.rtf, 1e-6)).toFixed(0)}×</b> tez</span>` +
+    `<span>Jami <b>${fmtSec(total)}</b></span>` +
+    (data.speakers ? `<span>Gapiruvchilar <b>${data.speakers}</b></span>` : "") +
+    (data.diarization ? `<span>Ajratish <b>${data.diarization.seconds.toFixed(1)} s</b></span>` : "") +
+    (R.diarized || R.stereo ? `<span>Ustma-ust <b>${R.ovl.length} marta, ${R.ovl.reduce((a, o) => a + o.end - o.start, 0).toFixed(1)} s</b></span>` : "");
+  const h = document.createElement("div");
+  h.innerHTML = `<small>${esc(label)} · ${data.duration_sec.toFixed(1)} s${data.speakers ? ` · ${data.speakers} kishi` : ""}</small>`;
+  h.append(document.createTextNode(data.text || "(bo'sh)"));
+  $("history").prepend(h);
+  $("historyCard").hidden = false;
+}
+
+let activeJob = 0;
+async function send(blob, label) {
+  const mine = ++activeJob; // a newer upload replaces the progress of an older one
+  const t0 = performance.now();
+  $("status").textContent = `${label}: yuklanmoqda...`;
+  $("progress").hidden = true;
+  try {
+    const dia = $("diarize").checked ? `&diarize=1&speakers=${$("speakers").value}` : "";
+    const res = await fetch(`/api/jobs?beam=${$("beam").value}&lang=${$("lang").value}${dia}`, { method: "POST", body: blob });
+    const created = await res.json();
+    if (!res.ok) throw new Error(created.error || res.statusText);
+    $("status").textContent = label;
+    let shownText = false;
+    while (mine === activeJob) {
+      await new Promise((r) => setTimeout(r, 700));
+      const r = await fetch(`/api/jobs/${created.id}`);
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.statusText);
+      showProgress(j);
+      if (j.text != null && j.status === "running" && !shownText) {
+        shownText = true; // the text is ready; the speakers come later
+        setPlayer(null);
+        $("cards").hidden = true;
+        $("out").classList.remove("karaoke");
+        $("out").textContent = j.text || "(nutq topilmadi)";
+      }
+      if (j.status === "error") throw new Error(j.error);
+      if (j.status === "done") {
+        showResult(j.result, label, (performance.now() - t0) / 1000);
+        setPlayer(URL.createObjectURL(blob));
+        $("status").textContent = "";
+        setTimeout(() => { if (mine === activeJob) $("progress").hidden = true; }, 2500);
+        break;
+      }
+    }
+  } catch (e) {
+    $("status").textContent = "Xato: " + e.message;
+  }
+}
+
+$("file").addEventListener("change", (e) => {
+  const f = e.target.files[0];
+  if (f) send(f, f.name);
+  e.target.value = "";
+});
+
+$("recBtn").addEventListener("click", async () => {
+  if (rec && rec.state === "recording") { rec.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    rec = new MediaRecorder(stream);
+    chunks = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      clearInterval(timer);
+      $("recBtn").className = "primary";
+      $("recLabel").textContent = "Ovoz yozish";
+      send(new Blob(chunks, { type: rec.mimeType }), "Mikrofon");
+    };
+    rec.start();
+    started = Date.now();
+    $("recBtn").className = "rec";
+    const tick = () => $("recLabel").textContent = `To'xtatish · ${((Date.now() - started) / 1000).toFixed(0)} s`;
+    tick(); timer = setInterval(tick, 250);
+    $("status").textContent = "Gapiring...";
+  } catch (e) {
+    $("status").textContent = "Mikrofonga ruxsat berilmadi: " + e.message;
+  }
+});
+
+// ── Live: microphone -> AudioWorklet (resample to 16 kHz mono f32) -> WebSocket -> partial/commit text ──
+const WORKLET = `
+class Tap extends AudioWorkletProcessor {
+  constructor() { super(); this.ratio = sampleRate / 16000; this.pos = 0; this.acc = 0; this.n = 0; this.out = new Float32Array(1600); this.k = 0; this.peak = 0; }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (!ch) return true;
+    for (let i = 0; i < ch.length; i++) {
+      // box-filter decimation: average the input samples that fall into each 16 kHz output sample
+      this.acc += ch[i]; this.n++; this.pos += 1;
+      if (this.pos >= this.ratio) {
+        this.pos -= this.ratio;
+        const v = this.acc / this.n; this.acc = 0; this.n = 0;
+        this.out[this.k++] = v; this.peak = Math.max(this.peak, Math.abs(v));
+        if (this.k === this.out.length) {
+          this.port.postMessage({ pcm: this.out.buffer, peak: this.peak }, [this.out.buffer]);
+          this.out = new Float32Array(1600); this.k = 0; this.peak = 0;
+        }
+      }
+    }
+    return true;
+  }
+}
+registerProcessor("tap", Tap);`;
+
+let live = null;
+const esc = (t) => t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+async function startLive() {
+  const lang = $("lang").value, beam = $("beam").value;
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  const ctx = new AudioContext();
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
+  const src = ctx.createMediaStreamSource(stream);
+  const node = new AudioWorkletNode(ctx, "tap");
+  const mute = ctx.createGain(); mute.gain.value = 0;
+  src.connect(node).connect(mute).connect(ctx.destination);
+
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/stream?lang=${lang}&beam=${beam}`);
+  ws.binaryType = "arraybuffer";
+  const state = { committed: "", open: "", tail: "", t0: 0, sent: 0, firstText: null };
+  const render = () => {
+    const sep = (a, b) => (a && b ? " " : "");
+    $("live").innerHTML = esc(state.committed) + sep(state.committed, state.open) + `<span class="open">${esc(state.open)}</span>` +
+      sep(state.committed + state.open, state.tail) + `<span class="tail">${esc(state.tail)}</span>`;
+  };
+  ws.onopen = () => { state.t0 = performance.now(); };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === "commit") { state.committed += (state.committed && m.text ? " " : "") + m.text; state.open = ""; state.tail = ""; }
+    else if (m.type === "partial") { state.open = m.open; state.tail = m.tail; }
+    else if (m.type === "error") { $("status").textContent = "Xato: " + m.message; }
+    else if (m.type === "done") { $("liveInfo").textContent = "tugadi"; }
+    if ((m.type === "partial" || m.type === "commit") && state.firstText === null && (m.text || m.open || m.tail)) {
+      state.firstText = (performance.now() - state.t0) / 1000;
+    }
+    render();
+  };
+  ws.onclose = () => stopLive(true);
+  node.port.onmessage = (e) => {
+    $("level").style.width = Math.min(100, e.data.peak * 250) + "%";
+    if (ws.readyState === WebSocket.OPEN) { ws.send(e.data.pcm); state.sent += 0.1; }
+    $("liveInfo").textContent = `${state.sent.toFixed(1)} s`;
+  };
+  $("live").textContent = "";
+  live = { ws, ctx, stream, state };
+  $("liveBtn").className = "rec"; $("liveLabel").textContent = "To'xtatish";
+}
+
+function stopLive(closed) {
+  if (!live) return;
+  const { ws, ctx, stream } = live;
+  stream.getTracks().forEach((t) => t.stop());
+  ctx.close();
+  if (!closed && ws.readyState === WebSocket.OPEN) ws.send("stop"); // the server finalizes, sends "done", closes
+  $("level").style.width = "0%";
+  $("liveBtn").className = "primary"; $("liveLabel").textContent = "Boshlash";
+  live = null;
+}
+
+$("liveBtn").addEventListener("click", async () => {
+  if (live) { stopLive(false); return; }
+  try { await startLive(); } catch (e) { $("status").textContent = "Mikrofon yoki ulanish xatosi: " + e.message; }
+});
+</script>
+</body>
+</html>

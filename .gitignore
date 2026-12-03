@@ -1,0 +1,15 @@
+/target/
+__pycache__/
+.DS_Store
+
+# Python environments
+.venv*/
+diarization-bench/.tools/
+
+# Downloaded or generated: see diarizer/fetch_models.sh and diarization-bench/RESULTS.md ("Reproduce")
+diarizer/models/
+diarization-bench/data/
+diarization-bench/models/
+
+# Voice samples are cut from real calls: keep them local
+diarizer/voices/*.wav
