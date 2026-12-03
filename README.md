@@ -7,9 +7,12 @@ How it works, and what each library and model does here, in Uzbek: [QANDAY_ISHLA
 
 ## Run
 
-Needs Rust and `ffmpeg` on `PATH`.
+Needs Rust 1.85 or newer and `ffmpeg` on `PATH`. The speech-to-text models are in the repo (`models/`, 36 MB).
+Tested on macOS (Apple M4, CPU only). Step-by-step setup for macOS, Linux and Windows, including installing Rust,
+in Uzbek: [ORNATISH.md](ORNATISH.md).
 
 ```bash
+git clone https://github.com/mfs1011/uz-stt.git && cd uz-stt
 cargo build --release
 ./target/release/uz-stt            # http://127.0.0.1:8080
 ```
@@ -29,6 +32,35 @@ IP>:8080`. File upload works there. The microphone (live text and recording) doe
 | `MAX_STREAMS` | `4` | live WebSocket streams at the same time |
 | `MODELS_DIR` | `models` | holds `uz.tzf.gz` and `silero_vad.onnx.gz` |
 | `DIARIZER_URL` | `http://127.0.0.1:8081` | the diarizer sidecar, for `?diarize=1` |
+
+### Who said what: the diarizer
+
+Splitting a call between the people in it ("Gapiruvchilarni ajratish" on the test page, `?diarize=1` in the API)
+needs a second process, a Python sidecar. Without it plain transcription still works, and those requests fail with
+503. It needs Python 3.12, [uv](https://docs.astral.sh/uv/) (`brew install uv` or `pip install uv`) and about 3 GB
+of disk: 1.5 GB of Python packages (torch, NeMo), 110 MB of ONNX models, and 1.2 GB of NVIDIA models that it
+downloads from Hugging Face on first start (public, no token needed).
+
+```bash
+uv venv --python 3.12 diarizer/.venv
+uv pip install --python diarizer/.venv/bin/python -r diarizer/requirements.txt
+diarizer/fetch_models.sh                           # pyannote segmentation-3.0 + TitaNet-large
+diarizer/.venv/bin/python diarizer/service.py      # http://127.0.0.1:8081, prints "diarizer ready" when loaded
+```
+
+On Linux, ask for the CPU build of torch, or the CUDA one comes in (several GB more):
+
+```bash
+uv pip install --python diarizer/.venv/bin/python -r diarizer/requirements.txt "torch==2.15.0+cpu" \
+  --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+```
+
+On Windows, run both parts in WSL2: NeMo does not support Windows itself. The server alone (no diarization) has no
+Unix-only code and should build natively with the MSVC toolchain, but that is untested. Linux and Windows are
+untested in general.
+
+Run it in a second terminal, before or after the server. To have a recorded IVR robot named in the transcript, add
+a sample of its voice (see "Known voices" below).
 
 ## API
 
@@ -151,14 +183,7 @@ utterances carry `"name": "Robot"`, and the count of the other speakers drops by
 different calls scored 0.93 against each other; the operators scored 0.35-0.45 against it. No sample is shipped:
 they are cut from real calls, so `diarizer/voices/*.wav` stays out of git.
 
-It needs Python 3.12 with the packages in `diarizer/requirements.txt` (the benchmark's `.venv-nemo` has them) and
-the ONNX models from `diarizer/fetch_models.sh`:
-
-```bash
-uv venv --python 3.12 diarizer/.venv && uv pip install --python diarizer/.venv/bin/python -r diarizer/requirements.txt
-diarizer/fetch_models.sh                                    # pyannote segmentation-3.0 + TitaNet-large, ~110 MB
-diarizer/.venv/bin/python diarizer/service.py               # downloads Nemotron-3-Diarization on first start
-```
+Setting up and starting the diarizer: "Who said what: the diarizer" under Run.
 
 On 4 CPU threads (M4) a 61 s conversation takes about 39 s to split, or about 8 s with `&speakers=N`. The
 transcription takes about 2 s. The 8080 server waits up to one hour for the diarizer.

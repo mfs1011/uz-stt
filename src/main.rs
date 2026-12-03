@@ -159,7 +159,7 @@ async fn diarize(app: &App, pcm: &[f32], speakers: Option<u32>, job: Option<&str
     }
     let body: Vec<u8> = pcm.iter().flat_map(|x| x.to_le_bytes()).collect();
     let res = app.http.post(&url).body(body).send().await.map_err(|e| {
-        format!("diarizer not reachable at {}: start it with `diarization-bench/.venv-nemo/bin/python diarizer/service.py` ({e})", app.diarizer_url)
+        format!("diarizer not reachable at {}: start it with `diarizer/.venv/bin/python diarizer/service.py`, setup in ORNATISH.md ({e})", app.diarizer_url)
     })?;
     if !res.status().is_success() {
         return Err(format!("diarizer error {}: {}", res.status(), res.text().await.unwrap_or_default()));
